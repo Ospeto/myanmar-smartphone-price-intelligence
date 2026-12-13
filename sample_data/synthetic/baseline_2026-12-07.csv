@@ -1,0 +1,11 @@
+shop,city,channel_tier,date,brand,model_key,canonical_name,ram_gb,storage_gb,rom_subtype,ceir_registered,price_mmk,stock_status,source_url,soc_name,gb6_multi,battery_mah,panel_type,refresh_hz,has_ois,has_telephoto,is_foldable
+Shop Alpha,Yangon,Multi-Brand Retail Chain,2026-12-07,Apple,apple iphone 16,Apple iPhone 16,8,128,Official,Yes,3800000,In Stock,https://example.test/alpha/iphone16,Apple A18,7800,3561,OLED,60,1,0,0
+Shop Alpha,Yangon,Multi-Brand Retail Chain,2026-12-07,Samsung,samsung galaxy s25,Samsung Galaxy S25,12,256,Official,Yes,3600000,In Stock,https://example.test/alpha/s25,Snapdragon 8 Elite,9200,4000,LTPO_OLED,120,1,1,0
+Shop Alpha,Yangon,Multi-Brand Retail Chain,2026-12-07,Xiaomi,xiaomi 15,Xiaomi 15,12,256,Official,Yes,2950000,In Stock,https://example.test/alpha/x15,Snapdragon 8 Elite,9100,5240,LTPO_OLED,120,1,1,0
+Shop Beta,Yangon,Multi-Brand Retail Chain,2026-12-07,Xiaomi,xiaomi 15,Xiaomi 15,12,256,China ROM,No,2100000,In Stock,https://example.test/beta/x15-cn,Snapdragon 8 Elite,9100,5240,LTPO_OLED,120,1,1,0
+Shop Beta,Yangon,Multi-Brand Retail Chain,2026-12-07,Samsung,samsung galaxy a56,Samsung Galaxy A56,8,256,Official,Yes,1850000,In Stock,https://example.test/beta/a56,Exynos 1580,3800,5000,OLED,120,1,0,0
+Shop Beta,Yangon,Multi-Brand Retail Chain,2026-12-07,Honor,honor 400,Honor 400,12,256,Official,Yes,1650000,In Stock,https://example.test/beta/h400,Snapdragon 7 Gen 3,3400,5300,OLED,120,1,0,0
+Shop Gamma,Mawlamyine,Regional Multi-Brand Retail,2026-12-07,Samsung,samsung galaxy a56,Samsung Galaxy A56,8,256,Official,Unknown,1790000,In Stock,https://example.test/gamma/a56,Exynos 1580,3800,5000,OLED,120,1,0,0
+Shop Gamma,Mawlamyine,Regional Multi-Brand Retail,2026-12-07,Honor,honor 400,Honor 400,12,256,Official,Unknown,1600000,In Stock,https://example.test/gamma/h400,Snapdragon 7 Gen 3,3400,5300,OLED,120,1,0,0
+Shop Gamma,Mawlamyine,Regional Multi-Brand Retail,2026-12-07,Vivo,vivo v50,Vivo V50,12,256,Official,Unknown,1920000,In Stock,https://example.test/gamma/v50,Snapdragon 7 Gen 3,3350,6000,OLED,120,1,0,0
+Shop Delta,Yangon,Multi-Brand Retail Chain,2026-12-07,Apple,apple iphone 16,Apple iPhone 16,8,256,Parallel Global Import,Yes,4150000,Pre-Order,https://example.test/delta/iphone16-pg,Apple A18,7800,3561,OLED,60,1,0,0

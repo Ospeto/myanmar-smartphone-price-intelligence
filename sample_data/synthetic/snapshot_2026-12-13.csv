@@ -1,0 +1,8 @@
+date,shop,city,channel_tier,brand,model_raw,model_key,ram_gb,storage_gb,capacity_source,exclude_from_regression,rom_subtype,stock_status,ceir_registered,price_mmk,source_url
+2026-12-13,Shop Alpha,Yangon,Multi-Brand Retail Chain,Apple,Apple iPhone 16 (8/128GB),apple iphone 16,8,128,extracted,False,Official,In Stock,Yes,3720000,https://example.test/alpha/iphone16
+2026-12-13,Shop Alpha,Yangon,Multi-Brand Retail Chain,Samsung,Samsung Galaxy S25 (12/256GB),samsung galaxy s25,12,256,extracted,False,Official,In Stock,Yes,3420000,https://example.test/alpha/s25
+2026-12-13,Shop Beta,Yangon,Multi-Brand Retail Chain,Xiaomi,Xiaomi 15 CN (12/256GB),xiaomi 15,12,256,extracted,False,China ROM,In Stock,No,2050000,https://example.test/beta/x15-cn
+2026-12-13,Shop Beta,Yangon,Multi-Brand Retail Chain,Samsung,Samsung Galaxy A56 (8/256GB),samsung galaxy a56,8,256,extracted,False,Unknown,In Stock,Unknown,1850000,https://example.test/beta/a56
+2026-12-13,Shop Gamma,Mawlamyine,Regional Multi-Brand Retail,Samsung,Samsung Galaxy A56,samsung galaxy a56,8,256,price_matched,True,Unknown,In Stock,Unknown,1790000,https://example.test/gamma/a56
+2026-12-13,Shop Gamma,Mawlamyine,Regional Multi-Brand Retail,Honor,Honor 400 (12/256GB),honor 400,12,256,extracted,False,Unknown,In Stock,Unknown,1580000,https://example.test/gamma/h400
+2026-12-13,Shop Gamma,Mawlamyine,Regional Multi-Brand Retail,Invalid,Bad Row Zero Price,bad row,8,128,extracted,False,Unknown,In Stock,Unknown,0,https://example.test/gamma/bad

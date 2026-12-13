@@ -1,0 +1,10 @@
+# Private / local data & build artifacts (Turnitin-safe separation)
+data/
+.venv/
+*.duckdb
+*.duckdb.wal
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+*.log
