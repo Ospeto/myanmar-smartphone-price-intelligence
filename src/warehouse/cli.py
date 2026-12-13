@@ -21,7 +21,11 @@ SYNTH_DIR = REPO_ROOT / "sample_data" / "synthetic"
 
 def cmd_replay() -> int:
     wh = SilverWarehouse(REPO_ROOT / "data")
-    seed_res = wh.seed_from_baseline(DEFAULT_BASELINE, baseline_date="2026-12-07")
+    seed_res = wh.seed_from_baseline(
+        DEFAULT_BASELINE,
+        baseline_date="2026-12-07",
+        champion_coefs_json=DEFAULT_CHAMPION_COEFS if DEFAULT_CHAMPION_COEFS.exists() else None,
+    )
     snap_res = wh.ingest_validated_snapshot(
         DEFAULT_DEC13,
         "2026-12-13",
@@ -37,7 +41,11 @@ def cmd_replay() -> int:
 def cmd_gold() -> int:
     wh = SilverWarehouse(REPO_ROOT / "data")
     if not wh.duckdb_path.exists():
-        wh.seed_from_baseline(DEFAULT_BASELINE, baseline_date="2026-12-07")
+        wh.seed_from_baseline(
+            DEFAULT_BASELINE,
+            baseline_date="2026-12-07",
+            champion_coefs_json=DEFAULT_CHAMPION_COEFS if DEFAULT_CHAMPION_COEFS.exists() else None,
+        )
         wh.ingest_validated_snapshot(
             DEFAULT_DEC13,
             "2026-12-13",
@@ -62,6 +70,7 @@ def cmd_demo() -> int:
     seed_res = wh.seed_from_baseline(
         base_csv,
         baseline_date="2026-12-07",
+        champion_coefs_json=demo_coefs,
         champion_meta={
             "model_id": "synthetic-champion-demo",
             "status": "champion_frozen",

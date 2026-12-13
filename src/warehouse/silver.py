@@ -203,6 +203,7 @@ SCHEMAS: dict[str, pa.Schema] = {
         ("trained_on_date", pa.string()),
         ("input_csv", pa.string()),
         ("input_csv_sha256", pa.string()),
+        ("coefs_sha256", pa.string()),
         ("regression_n", pa.int32()),
         ("regression_models", pa.int32()),
         ("regression_brands", pa.int32()),
@@ -233,6 +234,7 @@ class SilverWarehouse:
         baseline_date: str = "2026-12-07",
         register_champion: bool = True,
         champion_meta: dict[str, Any] | None = None,
+        champion_coefs_json: Path | None = None,
     ) -> dict[str, Any]:
         """Seed Silver dims, baseline fact_price_observation, and model_registry from frozen baseline CSV."""
         src = Path(baseline_csv)
@@ -365,12 +367,14 @@ class SilverWarehouse:
 
         reg_rows = _read_parquet_rows(self.parquet_path("model_registry"))
         if register_champion:
+            coefs_sha = sha256_file(Path(champion_coefs_json)) if (champion_coefs_json and Path(champion_coefs_json).exists()) else ""
             cm = champion_meta or {
                 "model_id": "v6-champion-2026-12-07",
                 "status": "champion_frozen",
                 "trained_on_date": baseline_date,
                 "input_csv": src.name,
                 "input_csv_sha256": base_sha,
+                "coefs_sha256": coefs_sha,
                 "regression_n": 766,
                 "regression_models": 177,
                 "regression_brands": 19,
@@ -378,6 +382,8 @@ class SilverWarehouse:
                 "wcb_bootstrap_reps": 4999,
                 "registered_at": now_iso,
             }
+            if "coefs_sha256" not in cm or not cm["coefs_sha256"]:
+                cm["coefs_sha256"] = coefs_sha
             reg_rows = [m for m in reg_rows if m["model_id"] != cm["model_id"]] + [cm]
 
         rej_rows = _read_parquet_rows(self.parquet_path("fact_rejected_record"))

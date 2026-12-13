@@ -33,7 +33,7 @@ def gold_replay(tmp_path_factory: pytest.TempPathFactory) -> tuple[SilverWarehou
         pytest.skip("Local historical replay dataset not configured (set MSPI_SOURCE_PROJECT_DIR)")
     root = tmp_path_factory.mktemp("gold_wh")
     wh = SilverWarehouse(root)
-    wh.seed_from_baseline(DEC7_CSV, baseline_date="2026-12-07")
+    wh.seed_from_baseline(DEC7_CSV, baseline_date="2026-12-07", champion_coefs_json=CHAMPION_COEFS)
     wh.ingest_validated_snapshot(DEC13_CSV, "2026-12-13", report_json=DEC13_REPORT)
     manifest = build_gold_layer(
         wh,
@@ -112,19 +112,84 @@ def test_p2_3_weekly_changes_strict_5key_and_exclusions(gold_replay: tuple[Silve
     assert imputed_leak == 0
 
 
-def test_p2_4_best_offers_and_sku_history_sparklines(gold_replay: tuple[SilverWarehouse, dict]) -> None:
-    wh, _ = gold_replay
+def test_p2_4_best_offers_fresh_priority_and_sku_history(gold_replay: tuple[SilverWarehouse, dict]) -> None:
+    wh, manifest = gold_replay
     con = duckdb.connect(str(wh.duckdb_path), read_only=True)
     try:
-        neg_savings = con.execute("SELECT COUNT(*) FROM mart_best_offers WHERE savings_vs_median_mmk < 0").fetchone()[0]
+        # Fresh-offer priority: no SKU with a fresh offer should ever have a stale headline best offer
+        stale_override = con.execute(
+            "SELECT COUNT(*) FROM mart_best_offers WHERE has_fresh_offer = TRUE AND is_fresh_this_week = FALSE"
+        ).fetchone()[0]
+        older_cheaper_cnt = con.execute(
+            "SELECT COUNT(*) FROM mart_best_offers WHERE older_cheaper_shop IS NOT NULL"
+        ).fetchone()[0]
+        neg_savings_no_stale = con.execute(
+            "SELECT COUNT(*) FROM mart_best_offers WHERE older_cheaper_shop IS NULL AND savings_vs_median_mmk < 0"
+        ).fetchone()[0]
         multi_week_skus = con.execute(
             "SELECT COUNT(*) FROM (SELECT sku_key FROM mart_sku_history GROUP BY sku_key HAVING COUNT(DISTINCT observed_at) >= 2)"
         ).fetchone()[0]
     finally:
         con.close()
 
-    assert neg_savings == 0
+    assert stale_override == 0
+    assert older_cheaper_cnt == 27
+    assert manifest["catalog_freshness"]["older_cheaper_skus_flagged"] == 27
+    assert neg_savings_no_stale == 0
     assert multi_week_skus > 100
+
+
+def test_p2_8_shop_health_separates_last_checked_and_latest_price_date(gold_replay: tuple[SilverWarehouse, dict]) -> None:
+    wh, _ = gold_replay
+    con = duckdb.connect(str(wh.duckdb_path), read_only=True)
+    try:
+        wmw = con.execute(
+            "SELECT last_checked_date, latest_price_date, days_since_latest_price "
+            "FROM mart_shop_health WHERE shop_name = 'Win Mobile World'"
+        ).fetchone()
+    finally:
+        con.close()
+
+    assert wmw is not None
+    last_checked_date, latest_price_date, days_since_latest = wmw
+    assert last_checked_date == "2026-12-13"
+    assert latest_price_date < "2026-12-13"
+    assert days_since_latest > 0
+
+
+def test_p2_9_weekly_changes_days_between_and_exact_7d_wow(gold_replay: tuple[SilverWarehouse, dict]) -> None:
+    wh, manifest = gold_replay
+    con = duckdb.connect(str(wh.duckdb_path), read_only=True)
+    try:
+        exact_7d = con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_exact_7d_wow = TRUE").fetchone()[0]
+        irreg_gap = con.execute(
+            "SELECT COUNT(*) FROM mart_weekly_changes WHERE days_between_obs IS NOT NULL AND NOT (days_between_obs BETWEEN 5 AND 9) AND is_exact_7d_wow = TRUE"
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+    assert exact_7d > 0
+    assert manifest["wow_summary"]["exact_7d_wow_count"] == exact_7d
+    assert irreg_gap == 0
+
+
+def test_p2_10_champion_coefs_sha256_tamper_fails_loudly(tmp_path: Path) -> None:
+    base_csv = REPO_ROOT / "sample_data" / "synthetic" / "baseline_2026-12-07.csv"
+    snap_csv = REPO_ROOT / "sample_data" / "synthetic" / "snapshot_2026-12-13.csv"
+    orig_coefs = REPO_ROOT / "sample_data" / "synthetic" / "champion_coefs_demo.json"
+
+    wh = SilverWarehouse(tmp_path / "tamper_wh")
+    wh.seed_from_baseline(base_csv, baseline_date="2026-12-07", champion_coefs_json=orig_coefs)
+    wh.ingest_validated_snapshot(snap_csv, "2026-12-13")
+
+    # Tamper with coefficients copy
+    tampered = tmp_path / "tampered_coefs.json"
+    spec = json.loads(orig_coefs.read_text(encoding="utf-8"))
+    spec["coefs"]["(Intercept)"] = 99.0
+    tampered.write_text(json.dumps(spec), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        build_gold_layer(wh, as_of_date="2026-12-13", coefs_json=tampered, model_id="v6-champion-2026-12-07")
 
 
 def test_p2_5_frozen_champion_scoring_exact_reproduction(gold_replay: tuple[SilverWarehouse, dict]) -> None:

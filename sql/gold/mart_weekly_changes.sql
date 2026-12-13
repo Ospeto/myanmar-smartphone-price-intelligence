@@ -1,7 +1,7 @@
 -- Gold Mart 2: Strict 5-Key Weekly Price Changes
 -- Strict 5-key: (shop_id, model_key, ram_gb, storage_gb, rom_subtype)
 -- Excludes exclude_from_regression = TRUE, rom_subtype = 'Unknown', and non-In-Stock listings.
--- wow_pct is NULL if no prior week exists; flags |wow_pct| > 25% as needs_review.
+-- Adds days_between_obs and is_exact_7d_wow (5..9 days) to separate exact 7-day WoW from irregular gaps.
 
 CREATE OR REPLACE TABLE mart_weekly_changes AS
 WITH eligible AS (
@@ -51,6 +51,16 @@ deduped AS (
         ) AS latest_rn
     FROM eligible
     WHERE dedup_rn = 1
+),
+with_gap AS (
+    SELECT
+        *,
+        CASE
+            WHEN prev_observed_at IS NULL THEN NULL
+            ELSE CAST(DATE_DIFF('day', CAST(prev_observed_at AS DATE), CAST(observed_at AS DATE)) AS INTEGER)
+        END AS days_between_obs
+    FROM deduped
+    WHERE latest_rn = 1
 )
 SELECT
     shop_id,
@@ -67,9 +77,13 @@ SELECT
     END AS wow_pct,
     prev_observed_at,
     observed_at AS curr_observed_at,
+    days_between_obs,
+    CASE
+        WHEN days_between_obs IS NULL THEN FALSE
+        ELSE (days_between_obs BETWEEN 5 AND 9)
+    END AS is_exact_7d_wow,
     CASE
         WHEN prev_price_mmk IS NULL OR prev_price_mmk <= 0 THEN FALSE
         ELSE ABS((price_mmk - prev_price_mmk) * 100.0 / prev_price_mmk) > 25.0
     END AS needs_review
-FROM deduped
-WHERE latest_rn = 1;
+FROM with_gap;
