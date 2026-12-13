@@ -10,20 +10,26 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from warehouse.bronze import sha256_file
 from warehouse.gold import (
     ALL_GOLD_MARTS,
     build_gold_layer,
     determine_release_mode,
     score_row_with_frozen_champion,
 )
-from warehouse.silver import REPO_ROOT, SilverWarehouse
+from warehouse.silver import (
+    FROZEN_DEC7_COEFS_PATH,
+    FROZEN_DEC7_COEFS_SHA256,
+    REPO_ROOT,
+    SilverWarehouse,
+)
 
 _ENV_SRC = os.environ.get("MSPI_SOURCE_PROJECT_DIR", "").strip()
 PROD_PROJ = Path(_ENV_SRC) if _ENV_SRC else (REPO_ROOT / "data" / "local_source")
 DEC7_CSV = PROD_PROJ / "myanmar_v6_15shops_2026-12-07.csv"
 DEC13_CSV = PROD_PROJ / "pipeline" / "snapshots" / "2026-12-13" / "validated.csv"
 DEC13_REPORT = PROD_PROJ / "pipeline" / "snapshots" / "2026-12-13" / "report.json"
-CHAMPION_COEFS = PROD_PROJ / "v6_hedonic_coefs.json"
+CHAMPION_COEFS = FROZEN_DEC7_COEFS_PATH
 HAS_LOCAL_REPLAY = DEC7_CSV.exists() and DEC13_CSV.exists() and CHAMPION_COEFS.exists()
 
 
@@ -157,20 +163,38 @@ def test_p2_8_shop_health_separates_last_checked_and_latest_price_date(gold_repl
     assert days_since_latest > 0
 
 
-def test_p2_9_weekly_changes_days_between_and_exact_7d_wow(gold_replay: tuple[SilverWarehouse, dict]) -> None:
+def test_p2_9_weekly_changes_weekly_window_and_exact_7d(gold_replay: tuple[SilverWarehouse, dict]) -> None:
     wh, manifest = gold_replay
     con = duckdb.connect(str(wh.duckdb_path), read_only=True)
     try:
-        exact_7d = con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_exact_7d_wow = TRUE").fetchone()[0]
-        irreg_gap = con.execute(
-            "SELECT COUNT(*) FROM mart_weekly_changes WHERE days_between_obs IS NOT NULL AND NOT (days_between_obs BETWEEN 5 AND 9) AND is_exact_7d_wow = TRUE"
+        weekly_win = con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_weekly_window = TRUE").fetchone()[0]
+        exact_7d = con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_exact_7d = TRUE").fetchone()[0]
+        bad_win = con.execute(
+            "SELECT COUNT(*) FROM mart_weekly_changes WHERE days_between_obs IS NOT NULL AND NOT (days_between_obs BETWEEN 5 AND 9) AND is_weekly_window = TRUE"
+        ).fetchone()[0]
+        bad_7d = con.execute(
+            "SELECT COUNT(*) FROM mart_weekly_changes WHERE days_between_obs IS NOT NULL AND days_between_obs != 7 AND is_exact_7d = TRUE"
         ).fetchone()[0]
     finally:
         con.close()
 
-    assert exact_7d > 0
-    assert manifest["wow_summary"]["exact_7d_wow_count"] == exact_7d
-    assert irreg_gap == 0
+    assert weekly_win > 0
+    assert manifest["wow_summary"]["weekly_window_count"] == weekly_win
+    assert manifest["wow_summary"]["exact_7d_count"] == exact_7d
+    assert bad_win == 0
+    assert bad_7d == 0
+
+
+def test_p2_11_immutable_dec7_champion_pin_and_adj_r2() -> None:
+    assert FROZEN_DEC7_COEFS_PATH.exists(), "Immutable Dec 7 champion coefs artifact missing"
+    assert sha256_file(FROZEN_DEC7_COEFS_PATH) == FROZEN_DEC7_COEFS_SHA256
+    spec = json.loads(FROZEN_DEC7_COEFS_PATH.read_text(encoding="utf-8"))
+    assert spec["model_id"] == "v6-champion-2026-12-07"
+    assert spec["trained_on_date"] == "2026-12-07"
+    assert spec["n"] == 766
+    assert spec["n_models"] == 177
+    assert spec["adj_r2"] == pytest.approx(0.9485, abs=1e-4)
+    assert spec["wcb_bootstrap_reps"] == 4999
 
 
 def test_p2_10_champion_coefs_sha256_tamper_fails_loudly(tmp_path: Path) -> None:

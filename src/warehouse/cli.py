@@ -7,14 +7,14 @@ import sys
 from pathlib import Path
 
 from warehouse.gold import build_gold_layer
-from warehouse.silver import REPO_ROOT, SilverWarehouse
+from warehouse.silver import FROZEN_DEC7_COEFS_PATH, REPO_ROOT, SilverWarehouse
 
 _ENV_SRC = os.environ.get("MSPI_SOURCE_PROJECT_DIR", "").strip()
 PROD_PROJ = Path(_ENV_SRC) if _ENV_SRC else (REPO_ROOT / "data" / "local_source")
 DEFAULT_BASELINE = PROD_PROJ / "myanmar_v6_15shops_2026-12-07.csv"
 DEFAULT_DEC13 = PROD_PROJ / "pipeline" / "snapshots" / "2026-12-13" / "validated.csv"
 DEFAULT_DEC13_REPORT = PROD_PROJ / "pipeline" / "snapshots" / "2026-12-13" / "report.json"
-DEFAULT_CHAMPION_COEFS = PROD_PROJ / "v6_hedonic_coefs.json"
+DEFAULT_CHAMPION_COEFS = FROZEN_DEC7_COEFS_PATH
 
 SYNTH_DIR = REPO_ROOT / "sample_data" / "synthetic"
 

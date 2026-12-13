@@ -162,18 +162,25 @@ def build_gold_layer(
 
     con = duckdb.connect(str(wh.duckdb_path))
     try:
-        # Verify immutable champion coefficient SHA-256 against model_registry (fail loudly if tampered!)
+        # Verify immutable champion coefficient SHA-256 and Adj R2 against model_registry (fail loudly if tampered!)
         reg_row = con.execute(
-            "SELECT coefs_sha256 FROM model_registry WHERE model_id = ?",
+            "SELECT coefs_sha256, adj_r2 FROM model_registry WHERE model_id = ?",
             [coef_spec["model_id"]],
         ).fetchone()
-        if reg_row and reg_row[0]:
-            expected_sha = str(reg_row[0]).strip()
+        if reg_row:
+            expected_sha = str(reg_row[0] or "").strip()
+            expected_r2 = reg_row[1]
             if expected_sha and actual_coefs_sha256 != expected_sha:
                 raise ValueError(
                     f"Champion coefficient SHA-256 mismatch for {coef_spec['model_id']}: "
                     f"expected={expected_sha} actual={actual_coefs_sha256}"
                 )
+            if expected_r2 is not None and "adj_r2" in coef_spec:
+                if abs(float(coef_spec["adj_r2"]) - float(expected_r2)) > 1e-4:
+                    raise ValueError(
+                        f"Champion Adj R2 mismatch for {coef_spec['model_id']}: "
+                        f"expected={expected_r2} actual={coef_spec['adj_r2']}"
+                    )
         # 1-5. Build SQL Gold marts and export to Parquet
         mart_counts: dict[str, int] = {}
         for mart in GOLD_SQL_MARTS:
@@ -257,7 +264,8 @@ def build_gold_layer(
         sla_compliant_shops = sum(1 for s in per_shop if bool(s["sla_compliant"]))
 
         wow_changed = int(con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE wow_pct IS NOT NULL AND wow_pct != 0").fetchone()[0])
-        wow_exact_7d = int(con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_exact_7d_wow = TRUE").fetchone()[0])
+        wow_weekly_window = int(con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_weekly_window = TRUE").fetchone()[0])
+        wow_exact_7d = int(con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE is_exact_7d = TRUE").fetchone()[0])
         wow_needs_review = int(con.execute("SELECT COUNT(*) FROM mart_weekly_changes WHERE needs_review = TRUE").fetchone()[0])
         older_cheaper_cnt = int(con.execute("SELECT COUNT(*) FROM mart_best_offers WHERE older_cheaper_shop IS NOT NULL").fetchone()[0])
     finally:
@@ -308,7 +316,8 @@ def build_gold_layer(
         "wow_summary": {
             "total_5key_rows": mart_counts["mart_weekly_changes"],
             "price_changed_count": wow_changed,
-            "exact_7d_wow_count": wow_exact_7d,
+            "weekly_window_count": wow_weekly_window,
+            "exact_7d_count": wow_exact_7d,
             "needs_review_count": wow_needs_review,
         },
         "gold_mart_counts": mart_counts,

@@ -1,7 +1,7 @@
 -- Gold Mart 2: Strict 5-Key Weekly Price Changes
 -- Strict 5-key: (shop_id, model_key, ram_gb, storage_gb, rom_subtype)
 -- Excludes exclude_from_regression = TRUE, rom_subtype = 'Unknown', and non-In-Stock listings.
--- Adds days_between_obs and is_exact_7d_wow (5..9 days) to separate exact 7-day WoW from irregular gaps.
+-- Adds days_between_obs, is_weekly_window (5..9 days), and is_exact_7d (= 7 days) so exact 7-day WoW is unambiguous.
 
 CREATE OR REPLACE TABLE mart_weekly_changes AS
 WITH eligible AS (
@@ -81,7 +81,11 @@ SELECT
     CASE
         WHEN days_between_obs IS NULL THEN FALSE
         ELSE (days_between_obs BETWEEN 5 AND 9)
-    END AS is_exact_7d_wow,
+    END AS is_weekly_window,
+    CASE
+        WHEN days_between_obs IS NULL THEN FALSE
+        ELSE (days_between_obs = 7)
+    END AS is_exact_7d,
     CASE
         WHEN prev_price_mmk IS NULL OR prev_price_mmk <= 0 THEN FALSE
         ELSE ABS((price_mmk - prev_price_mmk) * 100.0 / prev_price_mmk) > 25.0

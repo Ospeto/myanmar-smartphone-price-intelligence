@@ -32,6 +32,8 @@ SQL_RECONCILE = REPO_ROOT / "sql" / "silver" / "reconcile_latest.sql"
 SQL_ASSERTIONS = REPO_ROOT / "sql" / "tests" / "assertions.sql"
 
 FROZEN_DEC7_SHA256 = "f1badcb2f9d3e117e5a1298e3340503ba6d063f770818dfe24ee5be83572e7b1"
+FROZEN_DEC7_COEFS_PATH = REPO_ROOT / "models" / "v6-champion-2026-12-07.coefs.json"
+FROZEN_DEC7_COEFS_SHA256 = "7b1fd0133a5131ed297b2621e021b9c043fe6aea2c8ba3616d7ff930c8645f06"
 
 SHOP_SOURCE_TYPE: dict[str, tuple[str, int]] = {
     "Kyaw Mobile Mawlamyine": ("website_api", 8),
@@ -367,7 +369,10 @@ class SilverWarehouse:
 
         reg_rows = _read_parquet_rows(self.parquet_path("model_registry"))
         if register_champion:
-            coefs_sha = sha256_file(Path(champion_coefs_json)) if (champion_coefs_json and Path(champion_coefs_json).exists()) else ""
+            coefs_file = Path(champion_coefs_json) if champion_coefs_json else (
+                FROZEN_DEC7_COEFS_PATH if FROZEN_DEC7_COEFS_PATH.exists() else None
+            )
+            coefs_sha = sha256_file(coefs_file) if (coefs_file and coefs_file.exists()) else FROZEN_DEC7_COEFS_SHA256
             cm = champion_meta or {
                 "model_id": "v6-champion-2026-12-07",
                 "status": "champion_frozen",
