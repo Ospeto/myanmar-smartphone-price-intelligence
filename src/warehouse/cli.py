@@ -19,41 +19,86 @@ DEFAULT_CHAMPION_COEFS = FROZEN_DEC7_COEFS_PATH
 SYNTH_DIR = REPO_ROOT / "sample_data" / "synthetic"
 
 
-def cmd_replay() -> int:
+def _discover_snapshots(as_of_date: str | None = None) -> list[tuple[str, Path, Path | None]]:
+    """Find dated validated.csv snapshots chronologically up to as_of_date."""
+    snaps_dir = PROD_PROJ / "pipeline" / "snapshots"
+    found: list[tuple[str, Path, Path | None]] = []
+    if snaps_dir.exists():
+        for d in sorted(snaps_dir.iterdir()):
+            if not d.is_dir():
+                continue
+            name = d.name
+            if len(name) != 10 or name[4] != "-" or name[7] != "-":
+                continue
+            if as_of_date and name > as_of_date:
+                continue
+            vcsv = d / "validated.csv"
+            if vcsv.exists():
+                rjson = d / "report.json"
+                found.append((name, vcsv, rjson if rjson.exists() else None))
+    if not found and DEFAULT_DEC13.exists():
+        found.append(("2026-12-13", DEFAULT_DEC13, DEFAULT_DEC13_REPORT if DEFAULT_DEC13_REPORT.exists() else None))
+    return found
+
+
+def _parse_date_arg(argv: list[str]) -> str | None:
+    for idx, a in enumerate(argv):
+        if a.startswith("--date="):
+            return a.split("=", 1)[1].strip()
+        if a == "--date" and idx + 1 < len(argv):
+            return argv[idx + 1].strip()
+    env_d = os.environ.get("MSPI_RUN_DATE", "").strip()
+    return env_d or None
+
+
+def cmd_replay(as_of_date: str | None = None) -> int:
     wh = SilverWarehouse(REPO_ROOT / "data")
     seed_res = wh.seed_from_baseline(
         DEFAULT_BASELINE,
         baseline_date="2026-12-07",
         champion_coefs_json=DEFAULT_CHAMPION_COEFS if DEFAULT_CHAMPION_COEFS.exists() else None,
     )
-    snap_res = wh.ingest_validated_snapshot(
-        DEFAULT_DEC13,
-        "2026-12-13",
-        report_json=DEFAULT_DEC13_REPORT if DEFAULT_DEC13_REPORT.exists() else None,
-    )
-    rec = wh.reconciliation_summary(refresh_date="2026-12-13")
-    out = {"mode": "replay", "seed": seed_res, "snapshot": snap_res, "reconciliation": rec}
+    snapshots = _discover_snapshots(as_of_date)
+    snap_results = []
+    latest_date = as_of_date or "2026-12-13"
+    for snap_date, vcsv, rjson in snapshots:
+        snap_results.append(
+            wh.ingest_validated_snapshot(
+                vcsv,
+                snap_date,
+                report_json=rjson,
+            )
+        )
+        latest_date = snap_date
+    rec = wh.reconciliation_summary(refresh_date=latest_date)
+    out = {
+        "mode": "replay",
+        "as_of_date": latest_date,
+        "seed": seed_res,
+        "snapshot": snap_results[-1] if snap_results else None,
+        "snapshots_ingested": len(snap_results),
+        "reconciliation": rec,
+    }
     print(json.dumps(out, indent=2))
     bad = {k: v for k, v in rec["sql_assertions"].items() if v != 0}
     return 0 if not bad else 1
 
 
-def cmd_gold() -> int:
+def cmd_gold(as_of_date: str | None = None) -> int:
     wh = SilverWarehouse(REPO_ROOT / "data")
+    snapshots = _discover_snapshots(as_of_date)
+    latest_date = as_of_date or (snapshots[-1][0] if snapshots else "2026-12-13")
     if not wh.duckdb_path.exists():
         wh.seed_from_baseline(
             DEFAULT_BASELINE,
             baseline_date="2026-12-07",
             champion_coefs_json=DEFAULT_CHAMPION_COEFS if DEFAULT_CHAMPION_COEFS.exists() else None,
         )
-        wh.ingest_validated_snapshot(
-            DEFAULT_DEC13,
-            "2026-12-13",
-            report_json=DEFAULT_DEC13_REPORT if DEFAULT_DEC13_REPORT.exists() else None,
-        )
+        for snap_date, vcsv, rjson in snapshots:
+            wh.ingest_validated_snapshot(vcsv, snap_date, report_json=rjson)
     manifest = build_gold_layer(
         wh,
-        as_of_date="2026-12-13",
+        as_of_date=latest_date,
         coefs_json=DEFAULT_CHAMPION_COEFS,
         model_id="v6-champion-2026-12-07",
     )
@@ -107,13 +152,14 @@ def cmd_demo() -> int:
 
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "demo"
+    as_of_date = _parse_date_arg(sys.argv[2:])
     if cmd == "replay":
-        return cmd_replay()
+        return cmd_replay(as_of_date)
     if cmd == "gold":
-        return cmd_gold()
+        return cmd_gold(as_of_date)
     if cmd == "demo":
         return cmd_demo()
-    print("Usage: python -m warehouse.cli [demo|replay|gold]", file=sys.stderr)
+    print("Usage: python -m warehouse.cli [demo|replay|gold] [--date=YYYY-MM-DD]", file=sys.stderr)
     return 1
 
 
